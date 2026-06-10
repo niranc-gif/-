@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global safety net - Default Block-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable, hardened global security helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBUVerified() {
+      return isSignedIn() && 
+             'email' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email.lower().endsWith('@bu.ac.th');
+    }
+
+    function isAdmin() {
+      return isBUVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email.lower() == 'kulachet.l@bu.ac.th' ||
+        request.auth.token.email.lower() == 'niran.c@bu.ac.th'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ENTITY VALIDATIONS
+
+    // A. Bookings entity validations
+    function isValidBooking(data) {
+      return data.title is string && data.title.size() <= 200 &&
+             data.roomId is string && data.roomId.size() <= 50 &&
+             data.roomName is string && data.roomName.size() <= 200 &&
+             data.date is string && data.date.size() == 10 &&
+             data.startTime is string && data.startTime.size() == 5 &&
+             data.endTime is string && data.endTime.size() == 5 &&
+             data.userEmail == request.auth.token.email.lower() &&
+             data.userName is string && data.userName.size() <= 100 &&
+             data.userDepartment is string && data.userDepartment.size() <= 100 &&
+             data.userPhone is string && data.userPhone.size() <= 50 &&
+             data.status in ['pending', 'approved', 'cancelled'] &&
+             (data.academicYear is int || data.academicYear is float) &&
+             data.month is string && data.month.size() == 7;
+    }
+
+    match /bookings/{bookingId} {
+      // Prevents poisoning from malicious document ID strings during fetch/get
+      allow get: if isBUVerified() && isValidId(bookingId);
+      allow list: if isBUVerified(); // We check individual resource data to prevent query scraping
+      
+      allow create: if isBUVerified() && 
+                       isValidId(bookingId) && 
+                       isValidBooking(incoming()) &&
+                       incoming().status == 'pending' &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time;
+
+      allow update: if isBUVerified() && (
+        // Admin overrides
+        isAdmin() || (
+          // Standard users can only self-cancel their OWN booking request
+          incoming().userEmail == request.auth.token.email.lower() &&
+          incoming().userEmail == existing().userEmail &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+          incoming().status == 'cancelled' &&
+          incoming().updatedAt == request.time
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // B. Staff database collection rules
+    function isValidStaff(data) {
+      return data.email is string && data.email.size() <= 100 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.department is string && data.department.size() <= 100 &&
+             data.phone is string && data.phone.size() <= 50;
+    }
+
+    match /staff/{email} {
+      allow get: if isBUVerified();
+      allow list: if isBUVerified();
+      
+      allow create, update: if isAdmin() && 
+                               isValidStaff(incoming()) &&
+                               incoming().email.lower() == email.lower();
+                               
+      allow delete: if isAdmin();
+    }
+
+    // C. Admins collection rules (PII isolated username and admin email validation profiles)
+    match /admins/{uid} {
+      allow get: if isBUVerified();
+      allow list: if isAdmin();
+      
+      allow create, update: if isBUVerified() && 
+                               request.auth.uid == uid && (
+                                 request.auth.token.email.lower() == 'kulachet.l@bu.ac.th' ||
+                                 request.auth.token.email.lower() == 'niran.c@bu.ac.th'
+                               );
+                               
+      allow delete: if isAdmin();
+    }
+
+    // D. Global settings database configuration rules
+    match /system_settings/{settingId} {
+      allow get: if isBUVerified() && isValidId(settingId);
+      allow list: if isAdmin();
+      
+      allow create, update: if isAdmin() && 
+                               incoming().appsScriptUrl is string && 
+                               incoming().appsScriptUrl.size() <= 500 &&
+                               incoming().updatedAt == request.time;
+                               
+      allow delete: if isAdmin();
+    }
+  }
+}

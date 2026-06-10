@@ -1,0 +1,6 @@
+{
+  "name": "Meeting Room Booking System",
+  "description": "ระบบจองห้องประชุมอัจฉริยะสำหรับสถาบันการศึกษา ตรวจจับเวลาซ้ำซ้อน และบูรณาการ Google Apps Script และ Calendar",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

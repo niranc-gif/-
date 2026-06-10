@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "booking": {
+      "title": "Booking",
+      "description": "A meeting room booking request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Uniquely generated id" },
+        "title": { "type": "string", "description": "The topic of the meeting" },
+        "roomId": { "type": "string", "description": "Identifier of the room" },
+        "roomName": { "type": "string", "description": "Display name of the room" },
+        "date": { "type": "string", "format": "date", "description": "Booking date in YYYY-MM-DD" },
+        "startTime": { "type": "string", "description": "Start time in HH:MM" },
+        "endTime": { "type": "string", "description": "End time in HH:MM" },
+        "userEmail": { "type": "string", "description": "Authorized BU email" },
+        "userName": { "type": "string", "description": "User full name" },
+        "userDepartment": { "type": "string", "description": "User department" },
+        "userPhone": { "type": "string", "description": "User contact number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "cancelled"], "description": "Approval status" },
+        "academicYear": { "type": "number", "description": "Academic year (starts in August, YYYY)" },
+        "month": { "type": "string", "description": "Two-digit month of booking YYYY-MM" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "roomId", "roomName", "date", "startTime", "endTime", "userEmail", "userName", "status", "academicYear", "month"]
+    },
+    "staff": {
+      "title": "Staff",
+      "description": "Professor or staff contact information loaded from CSV",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Primary key / BU email" },
+        "name": { "type": "string", "description": "Full name of staff" },
+        "department": { "type": "string", "description": "Department / Faculty" },
+        "phone": { "type": "string", "description": "Contact number / extension" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "department", "phone"]
+    },
+    "admin": {
+      "title": "Admin",
+      "description": "Admin profile profile saved in Firestore for privacy guidelines",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name"]
+    },
+    "system_setting": {
+      "title": "SystemSetting",
+      "description": "Configuration metadata like Apps Script webhook details",
+      "type": "object",
+      "properties": {
+        "appsScriptUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appsScriptUrl"]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/booking" },
+      "description": "All room booking records"
+    },
+    "/staff/{email}": {
+      "schema": { "$ref": "#/entities/staff" },
+      "description": "Staff database indexed by email"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/admin" },
+      "description": "Admin users allowed to manage system"
+    },
+    "/system_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/system_setting" },
+      "description": "Global settings configuration document"
+    }
+  }
+}
